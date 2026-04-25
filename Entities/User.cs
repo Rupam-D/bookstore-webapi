@@ -10,6 +10,9 @@
         public string Role { get; set; } = String.Empty;
         public DateTime CreatedAt { get; set; }=DateTime.Now;
 
+        public string RefreshToken {  get; set; }=String.Empty;
+        public DateTime RefreshTokenExpirary {  get; set; }
+
 
 
 

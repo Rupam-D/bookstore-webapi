@@ -8,7 +8,9 @@ namespace Ecommerce.API.Entities
         [Required] public string BookName { get; set; }=String.Empty;
 
         public int AuthorId {  get; set; }
-        public Author Author { get; set; }
+        [Required]public Author? Author { get; set; }
+        public int Price { get; set; }
+        public int Qty { get; set; }
         
     }
 }

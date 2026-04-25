@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using System.Security.Cryptography;
+
 
 namespace Ecommerce.API.Services
 {
@@ -49,7 +51,7 @@ namespace Ecommerce.API.Services
             return new UserRegistrationResDto { Id=userDoc.Id, Name=userDoc.Name,Email=userDoc.Email, HashedPassword=userDoc.HashedPassword,Role=userDoc.Role};
         }
 
-        public async Task<string> LogInUserAsync(UserLoginReqDto user)
+        public async Task<UserLoginResDto> LogInUserAsync(UserLoginReqDto user)
 
         {
             User? userFromDb = await _context.Users.FirstOrDefaultAsync<User>(u => u.Email == user.Email);
@@ -63,13 +65,41 @@ namespace Ecommerce.API.Services
 
 
            string jwtToken= GenerateJWT(userFromDb);
+            string refreshToken= GenerateRefreshToken(userFromDb);
+            userFromDb.RefreshToken = refreshToken;
+            userFromDb.RefreshTokenExpirary = DateTime.UtcNow.AddDays(3);
+           
+            await _context.SaveChangesAsync();
 
-            return jwtToken;
+
+            return new UserLoginResDto { Name=userFromDb.Name, Email=userFromDb.Email,Role=userFromDb.Role,AccessToken=jwtToken, RefreshToken=refreshToken};
 
 
            
         }
 
+
+        public async Task<NewAccessTokenGenerateResDto> GenerateNewAccessTokenAsync(int UserId, string RefToken)
+        {
+            User userDoc = await _context.Users.FindAsync(UserId);
+            if (userDoc == null) throw new ApplicationException("User not found!!!. No new Accesstoken");
+
+            if (RefToken != userDoc.RefreshToken || DateTime.UtcNow > userDoc.RefreshTokenExpirary) throw new ApplicationException("Token error or Time expired!!!");
+
+            NewAccessTokenGenerateResDto tokenGenerateRes = new NewAccessTokenGenerateResDto
+            {
+                AccessToken = GenerateJWT(userDoc),
+                RefreshToken = GenerateRefreshToken(userDoc)
+            };
+
+            userDoc.RefreshToken = tokenGenerateRes.RefreshToken;
+            userDoc.RefreshTokenExpirary= DateTime.UtcNow.AddDays(3);
+           
+            await _context.SaveChangesAsync();
+
+            return tokenGenerateRes;
+
+        }
 
         private string GenerateJWT(User user)
         {
@@ -99,5 +129,14 @@ namespace Ecommerce.API.Services
             return tokenHandler.WriteToken(tokenDescriptor);
             
         }
+
+
+        private string GenerateRefreshToken(User user)
+        {
+            var bytes = RandomNumberGenerator.GetBytes(64);
+            var token=Convert.ToBase64String(bytes);
+            return token;
+        }
     }
+
 }

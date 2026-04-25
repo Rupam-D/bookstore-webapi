@@ -2,6 +2,7 @@
 using Ecommerce.API.Entities;
 using Ecommerce.API.Services;
 using Ecommerce.API.Utils;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -35,7 +36,7 @@ namespace Ecommerce.API.Controllers
 
 
         [HttpPost("login")]
-        public async Task<IActionResult> LogInAsync( string Email, string Password)
+        public async Task<ActionResult<UserLoginResDto>> LogInAsync( string Email, string Password)
         {
             
             if (string.IsNullOrEmpty(Email)) return BadRequest("Email is required!");
@@ -43,7 +44,8 @@ namespace Ecommerce.API.Controllers
             
 
             UserLoginReqDto user = new UserLoginReqDto { Email = Email, Password = Password };
-           string token = await _auth.LogInUserAsync(user);
+           //string token = await _auth.LogInUserAsync(user);
+           UserLoginResDto logInRes = await _auth.LogInUserAsync(user);
             //_ctx.Response.Cookies.Append("hello", "world");
             Response.Headers.Append("Set-Cookie", "ManualTest=123; path=/");
             //Console.WriteLine(Response.Cookies);
@@ -54,8 +56,34 @@ namespace Ecommerce.API.Controllers
                 
             //    SameSite = SameSiteMode.Lax,
             //});
-            return Ok(new {message="Login successfull!!", token});
+            return Ok(new {message="Login successfull!!", logInRes });
 
+        }
+
+
+        [HttpPost("token-refresh")]
+        [Authorize]
+        public async Task<ActionResult<NewAccessTokenGenerateResDto>> GetNewAccessToken(int UserId, string RefreshToken)
+        {
+            if (UserId == null || RefreshToken == null) return BadRequest("UserId and RefreshToken need to generate new AccessToken");
+            NewAccessTokenGenerateResDto res=await _auth.GenerateNewAccessTokenAsync(UserId, RefreshToken);
+
+            return Ok(res);
+
+        }
+
+        [HttpPost("authorozed")]
+        [Authorize ]
+        public async Task<ActionResult> AuthCheck()
+        {
+            return Ok(new { message = "Authenticated" });
+        }
+
+        [HttpPost("admin")]
+        [Authorize(Roles ="Admin, Seller")]
+        public async Task<ActionResult> AdminOnly()
+        {
+            return Ok(new { message = "Hello Admin and Seller" });
         }
     }
 }
